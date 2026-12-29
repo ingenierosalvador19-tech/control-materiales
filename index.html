@@ -4,10 +4,11 @@
     <meta charset="UTF-8">
     <title>Control de Materiales</title>
 
-    <!-- Chart.js para la gráfica -->
-    <script src="https://jsdelivr.net"></script>
-    <!-- Librería SheetJS para leer Excel -->
-    <script src="https://sheetjs.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- SheetJS -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <style>
         body { font-family: Arial; padding: 20px; }
@@ -36,7 +37,7 @@
         tr:nth-child(even) { background: #fafafa; }
 
         .estado-Pendiente { background:#e0e0e0; }
-        .estado-En\ proceso { background:#cce0ff; }
+        .estado-En-proceso { background:#cce0ff; }
         .estado-Terminado { background:#c8f7c5; }
         .estado-Cotizado { background:#ffe0b3; }
         .estado-Pagado { background:#b3e6b3; }
@@ -74,7 +75,7 @@
 <div id="contenido"></div>
 
 <script>
-const API = "http://localhost:3000";
+const API = "http://localhost:3000";  // Cambiar cuando subas tu backend
 
 /* ============================
    PROYECTOS
@@ -184,7 +185,7 @@ async function listarProyectos() {
 
     proyectos.forEach(p => {
         html += `
-            <tr class="estado-${p.estado}">
+            <tr class="estado-${p.estado.replace(" ", "-")}">
                 <td>${p.id}</td>
                 <td>${p.fechaInicio}</td>
                 <td>${p.op}</td>
@@ -219,7 +220,7 @@ async function listarProyectos() {
 }
 
 /* ============================
-   GRÁFICA DE ESTADOS (CORREGIDA)
+   GRÁFICA DE ESTADOS
 ============================ */
 
 async function generarDashboard() {
@@ -341,3 +342,15 @@ async function importarCSV() {
                 })
             });
         }
+
+        document.getElementById("resultadoImportacion").innerHTML =
+            "<b>Importación completada correctamente.</b>";
+    };
+
+    reader.readAsArrayBuffer(file);
+}
+
+</script>
+
+</body>
+</html>
