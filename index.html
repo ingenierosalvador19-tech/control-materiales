@@ -5,10 +5,7 @@
     <title>Control de Materiales</title>
 
     <!-- Chart.js para la gráfica -->
-    <script src="https://jsdelivr.net"></script>
-    
-    <!-- Librería SheetJS para leer Excel (.xlsx, .xls) y CSV -->
-    <script src="https://sheetjs.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
     <style>
         body { font-family: Arial; padding: 20px; }
@@ -94,7 +91,7 @@ function mostrarProyectos() {
 
         <button onclick="formCrearProyecto()">Crear Proyecto</button>
         <button onclick="listarProyectos()">Ver Proyectos</button>
-        <button onclick="mostrarImportador()">Importar Excel / CSV</button>
+        <button onclick="mostrarImportador()">Importar CSV</button>
 
         <div id="areaProyectos"></div>
     `;
@@ -143,14 +140,14 @@ function formCrearProyecto() {
 
 async function crearProyecto() {
     const data = {
-        fechaInicio: document.getElementById("fechaInicio").value,
-        op: document.getElementById("op").value,
-        activacion: document.getElementById("activacion").value,
-        cliente: document.getElementById("cliente").value,
-        descripcion: document.getElementById("descripcion").value,
-        estado: document.getElementById("estado").value,
-        fechaLimite: document.getElementById("fechaLimite").value,
-        miStatus: document.getElementById("miStatus").value
+        fechaInicio: fechaInicio.value,
+        op: op.value,
+        activacion: activacion.value,
+        cliente: cliente.value,
+        descripcion: descripcion.value,
+        estado: estado.value,
+        fechaLimite: fechaLimite.value,
+        miStatus: miStatus.value
     };
 
     await fetch(`${API}/proyectos`, {
@@ -187,11 +184,11 @@ async function listarProyectos() {
         html += `
             <tr class="estado-${p.estado}">
                 <td>${p.id}</td>
-                <td>${p.fechaInicio || ""}</td>
-                <td>${p.op || ""}</td>
-                <td>${p.activacion || ""}</td>
-                <td>${p.cliente || ""}</td>
-                <td>${p.descripcion || ""}</td>
+                <td>${p.fechaInicio}</td>
+                <td>${p.op}</td>
+                <td>${p.activacion}</td>
+                <td>${p.cliente}</td>
+                <td>${p.descripcion}</td>
 
                 <td>
                     <select onchange="actualizarEstado('${p.id}', this.value)">
@@ -204,8 +201,8 @@ async function listarProyectos() {
                     </select>
                 </td>
 
-                <td>${p.fechaLimite || ""}</td>
-                <td>${p.miStatus || ""}</td>
+                <td>${p.fechaLimite}</td>
+                <td>${p.miStatus}</td>
 
                 <td><button onclick="eliminarProyecto('${p.id}')">Eliminar</button></td>
             </tr>
@@ -220,7 +217,7 @@ async function listarProyectos() {
 }
 
 /* ============================
-   GRÁFICA DE ESTADOS
+   GRÁFICA DE ESTADOS (CORREGIDA)
 ============================ */
 
 async function generarDashboard() {
@@ -236,11 +233,7 @@ async function generarDashboard() {
         "Recibido": 0
     };
 
-    proyectos.forEach(p => {
-        if (estados[p.estado] !== undefined) {
-            estados[p.estado]++;
-        }
-    });
+    proyectos.forEach(p => estados[p.estado]++);
 
     document.getElementById("totalProyectos").innerText =
         `Total proyectos: ${proyectos.length}`;
@@ -259,8 +252,12 @@ async function generarDashboard() {
             datasets: [{
                 data: Object.values(estados),
                 backgroundColor: [
-                    "#FF6384", "#36A2EB", "#4BC0C0",
-                    "#FFCE56", "#8BC34A", "#BA68C8"
+                    "#FF6384", // Pendiente
+                    "#36A2EB", // En proceso
+                    "#4BC0C0", // Terminado
+                    "#FFCE56", // Cotizado
+                    "#8BC34A", // Pagado
+                    "#BA68C8"  // Recibido
                 ],
                 borderColor: "#ffffff",
                 borderWidth: 2
@@ -271,7 +268,9 @@ async function generarDashboard() {
             plugins: {
                 legend: {
                     position: "bottom",
-                    labels: { font: { size: 14 } }
+                    labels: {
+                        font: { size: 14 }
+                    }
                 }
             }
         }
@@ -298,35 +297,234 @@ async function eliminarProyecto(id) {
 }
 
 /* ============================
-   IMPORTAR EXCEL Y CSV
+   IMPORTAR CSV
 ============================ */
 
 function mostrarImportador() {
-    document.getElementById("areaProyectos").innerHTML = `
-        <h3>Importar desde Excel o CSV</h3>
-        <input type="file" id="archivoExcel" accept=".xlsx, .xls, .csv"><br><br>
-        <button onclick="importarArchivo()">Importar</button>
-        <div id="resultadoImportacion" style="margin-top:10px; font-weight:bold;"></div>
+    areaProyectos.innerHTML = `
+        <h3>Importar CSV</h3>
+        <input type="file" id="csvFile" accept=".csv"><br><br>
+        <button onclick="importarCSV()">Importar</button>
+        <div id="resultadoImportacion"></div>
     `;
 }
 
-async function importarArchivo() {
-    const file = document.getElementById("archivoExcel").files[0];
-    if (!file) return alert("Selecciona un archivo de Excel o CSV");
-
-    const resultadoDiv = document.getElementById("resultadoImportacion");
-    resultadoDiv.innerText = "Procesando archivo...";
+async function importarCSV() {
+    const file = csvFile.files[0];
+    if (!file) return alert("Selecciona un archivo");
 
     const reader = new FileReader();
 
     reader.onload = async e => {
-        try {
-            const data = new Uint8Array(e.target.result);
-            const workbook = XLSX.read(data, { type: "array", cellDates: true });
+        const lineas = e.target.result.split("\n").slice(1);
 
-            const primeraHoja = workbook.SheetNames[0];
-            const worksheet = workbook.Sheets[primeraHoja];
+        for (const linea of lineas) {
+            const c = linea.split(",");
 
-            const filas = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
+            await fetch(`${API}/proyectos`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    fechaInicio: c[0],
+                    op: c[1],
+                    activacion: c[2],
+                    cliente: c[3],
+                    descripcion: c[4],
+                    estado: c[5],
+                    fechaLimite: c[6],
+                    miStatus: c[7]
+                })
+            });
+        }
 
-            const registros = filas.slice(1).filter(fila => 
+        resultadoImportacion.innerHTML = "Importación completada";
+        listarProyectos();
+    };
+
+    reader.readAsText(file);
+}
+
+/* ============================
+   MATERIALES / PEDIDOS / COTIZACIONES
+============================ */
+
+function mostrarMateriales() {
+    contenido.innerHTML = `
+        <h2>Materiales</h2>
+        <button onclick="formCrearMaterial()">Crear Material</button>
+        <button onclick="listarMateriales()">Ver Materiales</button>
+        <div id="areaMateriales"></div>
+    `;
+}
+
+function formCrearMaterial() {
+    areaMateriales.innerHTML = `
+        <h3>Crear Material</h3>
+        <input id="nombreMat"><br>
+        <input id="cantidadMat" type="number"><br>
+        <input id="unidadMat"><br>
+        <button onclick="crearMaterial()">Guardar</button>
+    `;
+}
+
+async function crearMaterial() {
+    await fetch(`${API}/materiales`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            nombre: nombreMat.value,
+            cantidad: cantidadMat.value,
+            unidad: unidadMat.value
+        })
+    });
+
+    listarMateriales();
+}
+
+async function listarMateriales() {
+    const res = await fetch(`${API}/materiales`);
+    const mats = await res.json();
+
+    let html = "<h3>Materiales</h3>";
+
+    mats.forEach(m => {
+        html += `
+            <div style="border:1px solid #ccc; padding:10px;">
+                <strong>${m.nombre}</strong><br>
+                Cantidad: ${m.cantidad} ${m.unidad}<br>
+                <button onclick="eliminarMaterial('${m.id}')">Eliminar</button>
+            </div>
+        `;
+    });
+
+    areaMateriales.innerHTML = html;
+}
+
+async function eliminarMaterial(id) {
+    await fetch(`${API}/materiales/${id}`, { method: "DELETE" });
+    listarMateriales();
+}
+
+function mostrarPedidos() {
+    contenido.innerHTML = `
+        <h2>Pedidos</h2>
+        <button onclick="formCrearPedido()">Crear Pedido</button>
+        <button onclick="listarPedidos()">Ver Pedidos</button>
+        <div id="areaPedidos"></div>
+    `;
+}
+
+function formCrearPedido() {
+    areaPedidos.innerHTML = `
+        <h3>Crear Pedido</h3>
+        <input id="pedidoCliente"><br>
+        <input id="pedidoFecha" type="date"><br>
+        <textarea id="pedidoDetalle"></textarea><br>
+        <button onclick="crearPedido()">Guardar</button>
+    `;
+}
+
+async function crearPedido() {
+    await fetch(`${API}/pedidos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            cliente: pedidoCliente.value,
+            fecha: pedidoFecha.value,
+            detalle: pedidoDetalle.value
+        })
+    });
+
+    listarPedidos();
+}
+
+async function listarPedidos() {
+    const res = await fetch(`${API}/pedidos`);
+    const pedidos = await res.json();
+
+    let html = "<h3>Pedidos</h3>";
+
+    pedidos.forEach(p => {
+        html += `
+            <div style="border:1px solid #ccc; padding:10px;">
+                Cliente: ${p.cliente}<br>
+                Fecha: ${p.fecha}<br>
+                Detalle: ${p.detalle}<br>
+                <button onclick="eliminarPedido('${p.id}')">Eliminar</button>
+            </div>
+        `;
+    });
+
+    areaPedidos.innerHTML = html;
+}
+
+async function eliminarPedido(id) {
+    await fetch(`${API}/pedidos/${id}`, { method: "DELETE" });
+    listarPedidos();
+}
+
+function mostrarCotizaciones() {
+    contenido.innerHTML = `
+        <h2>Cotizaciones</h2>
+        <button onclick="formCrearCotizacion()">Crear Cotización</button>
+        <button onclick="listarCotizaciones()">Ver Cotizaciones</button>
+        <div id="areaCotizaciones"></div>
+    `;
+}
+
+function formCrearCotizacion() {
+    areaCotizaciones.innerHTML = `
+        <h3>Crear Cotización</h3>
+        <input id="cotCliente"><br>
+        <input id="cotFecha" type="date"><br>
+        <input id="cotTotal" type="number"><br>
+        <textarea id="cotDetalle"></textarea><br>
+        <button onclick="crearCotizacion()">Guardar</button>
+    `;
+}
+
+async function crearCotizacion() {
+    await fetch(`${API}/cotizaciones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            cliente: cotCliente.value,
+            fecha: cotFecha.value,
+            total: cotTotal.value,
+            detalle: cotDetalle.value
+        })
+    });
+
+    listarCotizaciones();
+}
+
+async function listarCotizaciones() {
+    const res = await fetch(`${API}/cotizaciones`);
+    const cot = await res.json();
+
+    let html = "<h3>Cotizaciones</h3>";
+
+    cot.forEach(c => {
+        html += `
+            <div style="border:1px solid #ccc; padding:10px;">
+                Cliente: ${c.cliente}<br>
+                Fecha: ${c.fecha}<br>
+                Total: $${c.total}<br>
+                Detalle: ${c.detalle}<br>
+                <button onclick="eliminarCotizacion('${c.id}')">Eliminar</button>
+            </div>
+        `;
+    });
+
+    areaCotizaciones.innerHTML = html;
+}
+
+async function eliminarCotizacion(id) {
+    await fetch(`${API}/cotizaciones/${id}`, { method: "DELETE" });
+    listarCotizaciones();
+}
+
+</script>
+
+</body>
+</html>
