@@ -5,9 +5,9 @@
     <title>Control de Materiales</title>
 
     <!-- Chart.js para la gráfica -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://jsdelivr.net"></script>
     
-    <!-- /* --- MODIFICADO: Librería SheetJS para leer Excel (.xlsx, .xls) y CSV --- */ -->
+    <!-- Librería SheetJS completa para leer Excel (.xlsx, .xls) y CSV -->
     <script src="https://sheetjs.com"></script>
 
     <style>
@@ -143,14 +143,14 @@ function formCrearProyecto() {
 
 async function crearProyecto() {
     const data = {
-        fechaInicio: fechaInicio.value,
-        op: op.value,
-        activacion: activacion.value,
-        cliente: cliente.value,
-        descripcion: descripcion.value,
-        estado: estado.value,
-        fechaLimite: fechaLimite.value,
-        miStatus: miStatus.value
+        fechaInicio: document.getElementById("fechaInicio").value,
+        op: document.getElementById("op").value,
+        activacion: document.getElementById("activacion").value,
+        cliente: document.getElementById("cliente").value,
+        descripcion: document.getElementById("descripcion").value,
+        estado: document.getElementById("estado").value,
+        fechaLimite: document.getElementById("fechaLimite").value,
+        miStatus: document.getElementById("miStatus").value
     };
 
     await fetch(`${API}/proyectos`, {
@@ -298,11 +298,11 @@ async function eliminarProyecto(id) {
 }
 
 /* ============================
-   IMPORTAR EXCEL Y CSV (MODIFICADO)
+   IMPORTAR EXCEL Y CSV
 ============================ */
 
 function mostrarImportador() {
-    areaProyectos.innerHTML = `
+    document.getElementById("areaProyectos").innerHTML = `
         <h3>Importar desde Excel o CSV</h3>
         <input type="file" id="archivoExcel" accept=".xlsx, .xls, .csv"><br><br>
         <button onclick="importarArchivo()">Importar</button>
@@ -321,161 +321,13 @@ async function importarArchivo() {
 
     reader.onload = async e => {
         try {
-            // Leemos los bytes del archivo
             const data = new Uint8Array(e.target.result);
-            // SheetJS interpreta tanto .xlsx, .xls como .csv; cellDates convierte fechas de Excel
             const workbook = XLSX.read(data, { type: "array", cellDates: true });
 
-            // Tomamos la primera hoja del libro
             const primeraHoja = workbook.SheetNames[0];
             const worksheet = workbook.Sheets[primeraHoja];
 
-            // Convertimos la hoja a un arreglo de arreglos (filas y columnas)
-            // raw: false respeta el formato de texto/fecha visible en Excel
             const filas = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
 
-Usa el código con precaución.
-// Omitimos la fila 0 (encabezados) y filtramos filas completamente vacías
-const registros = filas.slice(1).filter(fila => fila.length > 0 && fila.some(celda => celda !== undefined && celda !== ""));
-let importados = 0;
-for (const c of registros) {
-await fetch(${API}/proyectos, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({
-fechaInicio: c[0] ? String(c[0]).trim() : "",
-op: c[1] ? String(c[1]).trim() : "",
-activacion: c[2] ? String(c[2]).trim() : "",
-cliente: c[3] ? String(c[3]).trim() : "",
-descripcion: c[4] ? String(c[4]).trim() : "",
-estado: c[5] ? String(c[5]).trim() : "Pendiente",
-fechaLimite: c[6] ? String(c[6]).trim() : "",
-miStatus: c[7] ? String(c[7]).trim() : ""
-})
-});
-importados++;
-}
-resultadoDiv.innerHTML = ✅ Importación completada (${importados} proyectos agregados).;
-setTimeout(() => listarProyectos(), 1000);
-} catch (error) {
-console.error(error);
-resultadoDiv.innerHTML = "❌ Error al leer el archivo. Verifica el formato.";
-}
-};
-// Usamos readAsArrayBuffer en lugar de readAsText
-reader.readAsArrayBuffer(file);
-}
-/* ============================
-MATERIALES / PEDIDOS / COTIZACIONES
-============================ */
-function mostrarMateriales() {
-contenido.innerHTML = <h2>Materiales</h2> <button onclick="formCrearMaterial()">Crear Material</button> <button onclick="listarMateriales()">Ver Materiales</button> <div id="areaMateriales"></div>;
-}
-function formCrearMaterial() {
-areaMateriales.innerHTML = <h3>Crear Material</h3> <input id="nombreMat" placeholder="Nombre"><br> <input id="cantidadMat" type="number" placeholder="Cantidad"><br> <input id="unidadMat" placeholder="Unidad"><br> <button onclick="crearMaterial()">Guardar</button>;
-}
-async function crearMaterial() {
-await fetch(${API}/materiales, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({
-nombre: nombreMat.value,
-cantidad: cantidadMat.value,
-unidad: unidadMat.value
-})
-});
-listarMateriales();
-}
-async function listarMateriales() {
-const res = await fetch(${API}/materiales);
-const mats = await res.json();
-let html = "Materiales";
-mats.forEach(m => {
-html += <div style="border:1px solid #ccc; padding:10px;"> <strong>${m.nombre}</strong><br> Cantidad: ${m.cantidad} ${m.unidad}<br> <button onclick="eliminarMaterial('${m.id}')">Eliminar</button> </div>;
-});
-areaMateriales.innerHTML = html;
-}
-async function eliminarMaterial(id) {
-await fetch(${API}/materiales/${id}, { method: "DELETE" });
-listarMateriales();
-}
-function mostrarPedidos() {
-contenido.innerHTML = <h2>Pedidos</h2> <button onclick="formCrearPedido()">Crear Pedido</button> <button onclick="listarPedidos()">Ver Pedidos</button> <div id="areaPedidos"></div>;
-}
-function formCrearPedido() {
-areaPedidos.innerHTML = <h3>Crear Pedido</h3> <input id="pedidoCliente" placeholder="Cliente"><br> <input id="pedidoFecha" type="date"><br> <textarea id="pedidoDetalle" placeholder="Detalle"></textarea><br> <button onclick="crearPedido()">Guardar</button>;
-}
-async function crearPedido() {
-await fetch(${API}/pedidos, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({
-cliente: pedidoCliente.value,
-fecha: pedidoFecha.value,
-detalle: pedidoDetalle.value
-})
-});
-listarPedidos();
-}
-async function listarPedidos() {
-const res = await fetch(${API}/pedidos);
-const pedidos = await res.json();
-let html = "Pedidos";
-pedidos.forEach(p => {
-html += <div style="border:1px solid #ccc; padding:10px;"> Cliente: ${p.cliente}<br> Fecha: ${p.fecha}<br> Detalle: ${p.detalle}<br> <button onclick="eliminarPedido('${p.id}')">Eliminar</button> </div>;
-});
-areaPedidos.innerHTML = html;
-}
-async function eliminarPedido(id) {
-await fetch(${API}/pedidos/${id}, { method: "DELETE" });
-listarPedidos();
-}
-function mostrarCotizaciones() {
-contenido.innerHTML = <h2>Cotizaciones</h2> <button onclick="formCrearCotizacion()">Crear Cotización</button> <button onclick="listarCotizaciones()">Ver Cotizaciones</button> <div id="areaCotizaciones"></div>;
-}
-function formCrearCotizacion() {
-areaCotizaciones.innerHTML = <h3>Crear Cotización</h3> <input id="cotCliente" placeholder="Cliente"><br> <input id="cotFecha" type="date"><br> <input id="cotTotal" type="number" placeholder="Total"><br> <textarea id="cotDetalle" placeholder="Detalle"></textarea><br> <button onclick="crearCotizacion()">Guardar</button>;
-}
-async function crearCotizacion() {
-await fetch(${API}/cotizaciones, {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({
-cliente: cotCliente.value,
-fecha: cotFecha.value,
-total: cotTotal.value,
-detalle: cotDetalle.value
-})
-});
-listarCotizaciones();
-}
-async function listarCotizaciones() {
-const res = await fetch(${API}/cotizaciones);
-const cot = await res.json();
-let html = "Cotizaciones";
-cot.forEach(c => {
-html += <div style="border:1px solid #ccc; padding:10px;"> Cliente: ${c.cliente}<br> Fecha: ${c.fecha}<br> Total: $${c.total}<br> Detalle: ${c.detalle}<br> <button onclick="eliminarCotizacion('${c.id}')">Eliminar</button> </div>;
-});
-areaCotizaciones.innerHTML = html;
-}
-async function eliminarCotizacion(id) {
-await fetch(${API}/cotizaciones/${id}, { method: "DELETE" });
-listarCotizaciones();
-}
-
-### Mejoras extra incluidas en la importación
-* **Ignora filas vacías:** Excel suele dejar filas en blanco al final del documento; el filtro `.filter(...)` evita que se creen proyectos vacíos en tu base de datos.
-* **Valores por defecto:** Si la columna de *Estado* viene vacía en el Excel, se asigna `"Pendiente"` automáticamente para que no rompa los colores de tu tabla ni la gráfica de pastel.
-* **Soporte de fechas:** Con `{ cellDates: true, raw: false }`, evita que Excel envíe las fechas como números seriales (ej. `45321` en lugar de `2026-01-30`).
-
-*(Nota: El archivo de Chart.js que adjuntaste ya lo estás cargando correctamente desde el CDN en el `<head>`, así que no necesitas incluirlo manualmente en tu proyecto).*
-
-<FollowUp>
-Si quieres seguir mejorando esta herramienta, dime si te interesa:
-
-* Agregar **importación de Excel** también para Materiales, Pedidos o Cotizaciones
-* Añadir **validación de columnas** o descarga de una plantilla de ejemplo
-* Implementar **filtros o búsqueda** en la tabla de proyectos
-
-Con esto puedo ayudarte a integrar la siguiente funcionalidad.
-</FollowUp>
+            // Omitimos la fila 0 (encabezados) y filtramos filas vacías
+            const registros = filas.slice(1).filter(fila => 
