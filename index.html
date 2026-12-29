@@ -4,11 +4,8 @@
     <meta charset="UTF-8">
     <title>Control de Materiales</title>
 
-    <!-- Chart.js -->
+    <!-- Chart.js para la gráfica -->
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-
-    <!-- SheetJS -->
-    <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
 
     <style>
         body { font-family: Arial; padding: 20px; }
@@ -37,7 +34,7 @@
         tr:nth-child(even) { background: #fafafa; }
 
         .estado-Pendiente { background:#e0e0e0; }
-        .estado-En-proceso { background:#cce0ff; }
+        .estado-En\ proceso { background:#cce0ff; }
         .estado-Terminado { background:#c8f7c5; }
         .estado-Cotizado { background:#ffe0b3; }
         .estado-Pagado { background:#b3e6b3; }
@@ -75,7 +72,7 @@
 <div id="contenido"></div>
 
 <script>
-const API = "http://localhost:3000";  // Cambiar cuando subas tu backend
+const API = "http://localhost:3000";
 
 /* ============================
    PROYECTOS
@@ -94,7 +91,7 @@ function mostrarProyectos() {
 
         <button onclick="formCrearProyecto()">Crear Proyecto</button>
         <button onclick="listarProyectos()">Ver Proyectos</button>
-        <button onclick="mostrarImportador()">Importar Excel / CSV</button>
+        <button onclick="mostrarImportador()">Importar CSV</button>
 
         <div id="areaProyectos"></div>
     `;
@@ -185,7 +182,7 @@ async function listarProyectos() {
 
     proyectos.forEach(p => {
         html += `
-            <tr class="estado-${p.estado.replace(" ", "-")}">
+            <tr class="estado-${p.estado}">
                 <td>${p.id}</td>
                 <td>${p.fechaInicio}</td>
                 <td>${p.op}</td>
@@ -220,7 +217,7 @@ async function listarProyectos() {
 }
 
 /* ============================
-   GRÁFICA DE ESTADOS
+   GRÁFICA DE ESTADOS (CORREGIDA)
 ============================ */
 
 async function generarDashboard() {
@@ -255,12 +252,12 @@ async function generarDashboard() {
             datasets: [{
                 data: Object.values(estados),
                 backgroundColor: [
-                    "#FF6384",
-                    "#36A2EB",
-                    "#4BC0C0",
-                    "#FFCE56",
-                    "#8BC34A",
-                    "#BA68C8"
+                    "#FF6384", // Pendiente
+                    "#36A2EB", // En proceso
+                    "#4BC0C0", // Terminado
+                    "#FFCE56", // Cotizado
+                    "#8BC34A", // Pagado
+                    "#BA68C8"  // Recibido
                 ],
                 borderColor: "#ffffff",
                 borderWidth: 2
@@ -300,13 +297,13 @@ async function eliminarProyecto(id) {
 }
 
 /* ============================
-   IMPORTAR EXCEL / CSV
+   IMPORTAR CSV
 ============================ */
 
 function mostrarImportador() {
     areaProyectos.innerHTML = `
-        <h3>Importar Excel o CSV</h3>
-        <input type="file" id="csvFile" accept=".xlsx, .xls, .csv"><br><br>
+        <h3>Importar CSV</h3>
+        <input type="file" id="csvFile" accept=".csv"><br><br>
         <button onclick="importarCSV()">Importar</button>
         <div id="resultadoImportacion"></div>
     `;
@@ -319,35 +316,212 @@ async function importarCSV() {
     const reader = new FileReader();
 
     reader.onload = async e => {
-        const data = new Uint8Array(e.target.result);
-        const workbook = XLSX.read(data, { type: "array" });
-        const sheet = workbook.Sheets[workbook.SheetNames[0]];
-        const lineas = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false }).slice(1);
+        const lineas = e.target.result.split("\n").slice(1);
 
-        for (const c of lineas) {
-            if (!c || c.length === 0) continue;
+        for (const linea of lineas) {
+            const c = linea.split(",");
 
             await fetch(`${API}/proyectos`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    fechaInicio: c[0] || "",
-                    op: c[1] || "",
-                    activacion: c[2] || "",
-                    cliente: c[3] || "",
-                    descripcion: c[4] || "",
-                    estado: c[5] || "Pendiente",
-                    fechaLimite: c[6] || "",
-                    miStatus: c[7] || ""
+                    fechaInicio: c[0],
+                    op: c[1],
+                    activacion: c[2],
+                    cliente: c[3],
+                    descripcion: c[4],
+                    estado: c[5],
+                    fechaLimite: c[6],
+                    miStatus: c[7]
                 })
             });
         }
 
-        document.getElementById("resultadoImportacion").innerHTML =
-            "<b>Importación completada correctamente.</b>";
+        resultadoImportacion.innerHTML = "Importación completada";
+        listarProyectos();
     };
 
-    reader.readAsArrayBuffer(file);
+    reader.readAsText(file);
+}
+
+/* ============================
+   MATERIALES / PEDIDOS / COTIZACIONES
+============================ */
+
+function mostrarMateriales() {
+    contenido.innerHTML = `
+        <h2>Materiales</h2>
+        <button onclick="formCrearMaterial()">Crear Material</button>
+        <button onclick="listarMateriales()">Ver Materiales</button>
+        <div id="areaMateriales"></div>
+    `;
+}
+
+function formCrearMaterial() {
+    areaMateriales.innerHTML = `
+        <h3>Crear Material</h3>
+        <input id="nombreMat"><br>
+        <input id="cantidadMat" type="number"><br>
+        <input id="unidadMat"><br>
+        <button onclick="crearMaterial()">Guardar</button>
+    `;
+}
+
+async function crearMaterial() {
+    await fetch(`${API}/materiales`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            nombre: nombreMat.value,
+            cantidad: cantidadMat.value,
+            unidad: unidadMat.value
+        })
+    });
+
+    listarMateriales();
+}
+
+async function listarMateriales() {
+    const res = await fetch(`${API}/materiales`);
+    const mats = await res.json();
+
+    let html = "<h3>Materiales</h3>";
+
+    mats.forEach(m => {
+        html += `
+            <div style="border:1px solid #ccc; padding:10px;">
+                <strong>${m.nombre}</strong><br>
+                Cantidad: ${m.cantidad} ${m.unidad}<br>
+                <button onclick="eliminarMaterial('${m.id}')">Eliminar</button>
+            </div>
+        `;
+    });
+
+    areaMateriales.innerHTML = html;
+}
+
+async function eliminarMaterial(id) {
+    await fetch(`${API}/materiales/${id}`, { method: "DELETE" });
+    listarMateriales();
+}
+
+function mostrarPedidos() {
+    contenido.innerHTML = `
+        <h2>Pedidos</h2>
+        <button onclick="formCrearPedido()">Crear Pedido</button>
+        <button onclick="listarPedidos()">Ver Pedidos</button>
+        <div id="areaPedidos"></div>
+    `;
+}
+
+function formCrearPedido() {
+    areaPedidos.innerHTML = `
+        <h3>Crear Pedido</h3>
+        <input id="pedidoCliente"><br>
+        <input id="pedidoFecha" type="date"><br>
+        <textarea id="pedidoDetalle"></textarea><br>
+        <button onclick="crearPedido()">Guardar</button>
+    `;
+}
+
+async function crearPedido() {
+    await fetch(`${API}/pedidos`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            cliente: pedidoCliente.value,
+            fecha: pedidoFecha.value,
+            detalle: pedidoDetalle.value
+        })
+    });
+
+    listarPedidos();
+}
+
+async function listarPedidos() {
+    const res = await fetch(`${API}/pedidos`);
+    const pedidos = await res.json();
+
+    let html = "<h3>Pedidos</h3>";
+
+    pedidos.forEach(p => {
+        html += `
+            <div style="border:1px solid #ccc; padding:10px;">
+                Cliente: ${p.cliente}<br>
+                Fecha: ${p.fecha}<br>
+                Detalle: ${p.detalle}<br>
+                <button onclick="eliminarPedido('${p.id}')">Eliminar</button>
+            </div>
+        `;
+    });
+
+    areaPedidos.innerHTML = html;
+}
+
+async function eliminarPedido(id) {
+    await fetch(`${API}/pedidos/${id}`, { method: "DELETE" });
+    listarPedidos();
+}
+
+function mostrarCotizaciones() {
+    contenido.innerHTML = `
+        <h2>Cotizaciones</h2>
+        <button onclick="formCrearCotizacion()">Crear Cotización</button>
+        <button onclick="listarCotizaciones()">Ver Cotizaciones</button>
+        <div id="areaCotizaciones"></div>
+    `;
+}
+
+function formCrearCotizacion() {
+    areaCotizaciones.innerHTML = `
+        <h3>Crear Cotización</h3>
+        <input id="cotCliente"><br>
+        <input id="cotFecha" type="date"><br>
+        <input id="cotTotal" type="number"><br>
+        <textarea id="cotDetalle"></textarea><br>
+        <button onclick="crearCotizacion()">Guardar</button>
+    `;
+}
+
+async function crearCotizacion() {
+    await fetch(`${API}/cotizaciones`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            cliente: cotCliente.value,
+            fecha: cotFecha.value,
+            total: cotTotal.value,
+            detalle: cotDetalle.value
+        })
+    });
+
+    listarCotizaciones();
+}
+
+async function listarCotizaciones() {
+    const res = await fetch(`${API}/cotizaciones`);
+    const cot = await res.json();
+
+    let html = "<h3>Cotizaciones</h3>";
+
+    cot.forEach(c => {
+        html += `
+            <div style="border:1px solid #ccc; padding:10px;">
+                Cliente: ${c.cliente}<br>
+                Fecha: ${c.fecha}<br>
+                Total: $${c.total}<br>
+                Detalle: ${c.detalle}<br>
+                <button onclick="eliminarCotizacion('${c.id}')">Eliminar</button>
+            </div>
+        `;
+    });
+
+    areaCotizaciones.innerHTML = html;
+}
+
+async function eliminarCotizacion(id) {
+    await fetch(`${API}/cotizaciones/${id}`, { method: "DELETE" });
+    listarCotizaciones();
 }
 
 </script>
