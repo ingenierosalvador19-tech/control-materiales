@@ -7,7 +7,7 @@
     <!-- Chart.js para la gráfica -->
     <script src="https://jsdelivr.net"></script>
     
-    <!-- Librería SheetJS completa para leer Excel (.xlsx, .xls) y CSV -->
+    <!-- Librería SheetJS para leer Excel (.xlsx, .xls) y CSV -->
     <script src="https://sheetjs.com"></script>
 
     <style>
@@ -329,5 +329,4 @@ async function importarArchivo() {
 
             const filas = XLSX.utils.sheet_to_json(worksheet, { header: 1, raw: false });
 
-            // Omitimos la fila 0 (encabezados) y filtramos filas vacías
             const registros = filas.slice(1).filter(fila => 
